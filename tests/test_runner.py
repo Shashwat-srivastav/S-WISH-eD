@@ -1,3 +1,4 @@
+import os
 import json
 import tempfile
 import unittest
@@ -46,6 +47,23 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(runner.run([item()], ["p/m"], tmp, "r", Scripted(), log=lambda _: None), 0)
             records = runner.read_raw(runner.raw_path(tmp, "r"))
             self.assertEqual(records[("toy-01-V0", "p/m")]["parse_status"], "ok")
+
+    def test_later_outage_does_not_replace_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = runner.raw_path(tmp, "r")
+            os.makedirs(os.path.dirname(path))
+            runner._append(path, runner._record("toy-01-V0", "p/m", "ok", ({"APPROVE": 1.0}, [], [])))
+            runner._append(path, runner._record("toy-01-V0", "p/m", "unavailable"))
+            self.assertEqual(runner.read_raw(path)[("toy-01-V0", "p/m")]["parse_status"], "ok")
+            runner._append(path, runner._record("toy-01-V0", "p/m", "malformed"))
+            self.assertEqual(runner.read_raw(path)[("toy-01-V0", "p/m")]["parse_status"], "malformed")
+
+    def test_account_ids_redacted(self):
+        text = "Rate limit reached for model `m` in organization `org_01abcdef123` on requests"
+        self.assertEqual(runner.redact(text),
+                         "Rate limit reached for model `m` in organization `org_[redacted]` on requests")
+        record = runner.call_model(Scripted(backends.ModelUnavailable(text)), "p/m", item(), "p/m", "r")
+        self.assertNotIn("org_01abcdef123", record["error"])
 
 
 class ArenaBackendTests(unittest.TestCase):

@@ -1,10 +1,13 @@
 """Run systems over the items and append raw results to results/raw/<run_id>.jsonl.
 
 Resumable: a (item id, system) pair with a recorded answer is skipped. Pairs
-recorded as "unavailable" are retried; the last record for a pair wins.
+recorded as "unavailable" are retried; the last record for a pair wins, except
+that an "unavailable" record never replaces an answer (two runs on the same id
+can otherwise overwrite a good reply with a later rate-limit error).
 """
 import json
 import os
+import re
 from collections import Counter
 
 from . import gate, prompt
@@ -72,17 +75,29 @@ def raw_path(results_dir, run_id):
 
 
 def read_raw(path):
-    """Latest record per (item_id, system)."""
+    """Latest record per (item_id, system); an answer is kept over a later outage."""
     latest = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
             for line in handle:
                 try:
                     record = json.loads(line)
-                    latest[(record["item_id"], record["system"])] = record
+                    key = (record["item_id"], record["system"])
+                    if (record["parse_status"] == "unavailable" and key in latest
+                            and latest[key]["parse_status"] != "unavailable"):
+                        continue
+                    latest[key] = record
                 except (json.JSONDecodeError, KeyError, TypeError):
                     continue  # a line cut off by an interrupted run
     return latest
+
+
+ACCOUNT_ID = re.compile(r"\b(org|user|project|proj|acct)_[A-Za-z0-9]{6,}")
+
+
+def redact(text):
+    """Remove provider account ids that rate-limit messages quote."""
+    return ACCOUNT_ID.sub(lambda m: m.group(1) + "_[redacted]", text)
 
 
 def _append(path, record):
@@ -113,7 +128,7 @@ def call_model(backend, model_spec, item, system_name, run_id):
             if parsed:
                 break
     except ModelUnavailable as error:
-        return _record(item["id"], system_name, "unavailable", error=str(error)[:500])
+        return _record(item["id"], system_name, "unavailable", error=redact(str(error))[:500])
     return _record(
         item["id"], system_name, "ok" if parsed else "malformed", parsed,
         raw_reply=replies[-1], first_raw_reply=replies[0] if len(replies) > 1 else None,
