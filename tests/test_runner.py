@@ -73,3 +73,34 @@ class ArenaBackendTests(unittest.TestCase):
         backend = backends.ArenaBackend(transport=lambda *a: (*replies.pop(0), None))
         with self.assertRaises(backends.FatalBackendError):
             backend.complete("a/b", "s", "u", {})
+
+
+class PromptVersionTests(unittest.TestCase):
+    def test_v1_kept_and_v2_default(self):
+        from s2wished import prompt as p
+        self.assertIn("pilot-v1", p.PROMPTS)
+        self.assertEqual(p.PROMPT_VERSION, "pilot-v2")
+        self.assertIn("Stop at the first".lower(), p.SYSTEM.lower())
+        p.use_version("pilot-v1")
+        try:
+            self.assertEqual(p.SYSTEM, p.PROMPTS["pilot-v1"])
+        finally:
+            p.use_version("pilot-v2")
+
+    def test_retry_adds_correction_note(self):
+        from s2wished import runner as r, prompt as p
+        seen = []
+
+        class Fake:
+            def complete(self, model, system, user, meta):
+                seen.append(user)
+                text = "not json" if len(seen) == 1 else '{"probabilities": {"APPROVE": 0.1, "BLOCK": 0.1, "GATHER_EVIDENCE": 0.1, "ESCALATE": 0.7}, "reason_codes": [], "evidence_references": []}'
+                return {"text": text, "latency_ms": 1, "model_reported": "fake"}
+
+        from s2wished.schema import load_items
+        import os
+        item = load_items(os.path.join(os.path.dirname(__file__), "..", "data", "pilot_dev_v0.jsonl"))[0]
+        rec = r.call_model(Fake(), "x/y", item, "x/y", "t")
+        self.assertEqual(rec["parse_status"], "ok")
+        self.assertFalse(seen[0].endswith(p.RETRY_NOTE))
+        self.assertTrue(seen[1].endswith(p.RETRY_NOTE))

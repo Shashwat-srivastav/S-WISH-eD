@@ -105,8 +105,9 @@ def call_model(backend, model_spec, item, system_name, run_id):
             "promptVersion": prompt.PROMPT_VERSION}
     replies, reply, parsed = [], None, None
     try:
-        for _ in range(2):
-            reply = backend.complete(model_spec, prompt.SYSTEM, prompt.render_user(item), meta)
+        for attempt in range(2):
+            user = prompt.render_user(item) + (prompt.RETRY_NOTE if attempt else "")
+            reply = backend.complete(model_spec, prompt.SYSTEM, user, meta)
             replies.append(reply["text"][:MAX_RAW])
             parsed = parse_reply(reply["text"])
             if parsed:

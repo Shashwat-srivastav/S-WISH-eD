@@ -33,8 +33,10 @@ def main(argv=None):
     parser.add_argument("--data", default=os.path.join(ROOT, "data", "pilot_dev_v0.jsonl"))
     parser.add_argument("--results-dir", default=os.path.join(ROOT, "results"))
     parser.add_argument("--threshold", type=float, default=gate.DEFAULT_THRESHOLD)
+    parser.add_argument("--prompt-version", choices=sorted(prompt.PROMPTS), default=prompt.PROMPT_VERSION)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    prompt.use_version(args.prompt_version)
 
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", args.run_id):
         parser.error("--run-id may only use letters, digits and . _ -")
