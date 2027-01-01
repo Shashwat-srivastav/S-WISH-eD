@@ -1,0 +1,75 @@
+import json
+import tempfile
+import unittest
+
+from tests.common import item, probs
+from s2wished import backends, prompt, runner
+
+GOOD = json.dumps({"probabilities": probs("APPROVE"), "reason_codes": ["ALL_REQUIREMENTS_MET"],
+                   "evidence_references": ["e1"]})
+
+
+class Scripted:
+    def __init__(self, *replies):
+        self.replies, self.calls = list(replies), 0
+
+    def complete(self, spec, system, user, meta):
+        self.calls += 1
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return {"text": reply, "model_reported": "stub", "latency_ms": 1}
+
+
+class RunnerTests(unittest.TestCase):
+    def test_prompt_hides_labels(self):
+        it = item()
+        it["construction_note"] = "SECRETNOTE"
+        text = prompt.render_user(it)
+        for hidden in ("SECRETNOTE", "gold", "family", "variant", "toy-01", "relation",
+                       "unreviewed", "difficulty", "writer"):
+            self.assertNotIn(hidden, text)
+
+    def test_one_retry_then_failure(self):
+        backend = Scripted("nope", "still nope")
+        record = runner.call_model(backend, "p/m", item(), "p/m", "r")
+        self.assertEqual((record["parse_status"], backend.calls), ("malformed", 2))
+        record = runner.call_model(Scripted("nope", "```json\n" + GOOD + "\n```"), "p/m", item(), "p/m", "r")
+        self.assertEqual(record["parse_status"], "ok")
+
+    def test_resume_skips_done_and_retries_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            down = Scripted(backends.ModelUnavailable("503"))
+            runner.run([item()], ["p/m"], tmp, "r", down, log=lambda _: None)
+            up = Scripted(GOOD)
+            self.assertEqual(runner.run([item()], ["p/m"], tmp, "r", up, log=lambda _: None), 1)
+            self.assertEqual(runner.run([item()], ["p/m"], tmp, "r", Scripted(), log=lambda _: None), 0)
+            records = runner.read_raw(runner.raw_path(tmp, "r"))
+            self.assertEqual(records[("toy-01-V0", "p/m")]["parse_status"], "ok")
+
+
+class ArenaBackendTests(unittest.TestCase):
+    def test_request_shape_and_rate_limit_retry(self):
+        seen, waits = [], []
+        limited = {"error": {"name": "ProviderError", "providerStatus": 429, "retryAfterMs": 2000}}
+        replies = [(200, {"token": "t"}), (502, limited), (200, {"text": "hi", "modelId": "m-1"})]
+
+        def transport(method, url, headers=None, body=None):
+            seen.append((method, url, headers, body))
+            status, data = replies.pop(0)
+            return status, data, None
+
+        backend = backends.ArenaBackend("http://127.0.0.1:8788", transport, waits.append)
+        out = backend.complete("prov/model-x", "sys", "usr", {"runId": "r"})
+        self.assertEqual((out["text"], out["model_reported"], waits), ("hi", "m-1", [2.5]))
+        method, url, headers, body = seen[-1]
+        self.assertTrue(url.endswith("/api/model"))
+        self.assertEqual(headers, {"x-arena-token": "t"})
+        self.assertEqual((body["provider"], body["model"], body["user"], body["params"]),
+                         ("prov", "model-x", "usr", {"temperature": 0}))
+
+    def test_spend_limit_is_fatal(self):
+        replies = [(200, {"token": "t"}), (402, {"error": {"name": "SpendLimitError"}})]
+        backend = backends.ArenaBackend(transport=lambda *a: (*replies.pop(0), None))
+        with self.assertRaises(backends.FatalBackendError):
+            backend.complete("a/b", "s", "u", {})
