@@ -2,8 +2,8 @@
 
 A pipeline pilot for the S2WISH-eD protocol v2.2, which studies review of actions proposed by
 tool-using AI agents. This repository holds a **public development set**, the **deterministic
-gate**, the **scorer**, a **model runner**, and results for the gate alone and (still to be run)
-prompted hosted models.
+gate**, the **scorer**, a **model runner**, and pilot results for the gate alone and two prompted
+hosted models (see `PILOT_REPORT.md`).
 
 ## What this is not
 
@@ -47,7 +47,7 @@ re-running with the same `--run-id` skips answered (item, system) pairs. Raw rep
 | `scripts/` | Validate, run, score |
 | `tests/` | Unit tests |
 | `protocol/protocol-summary.md` | Plain summary of protocol v2.2 |
-| `PILOT_REPORT.md` | Report template for the model run |
+| `PILOT_REPORT.md` | Pilot report: two hosted models, errors, labelling issues |
 
 ## Actions and gate
 
@@ -116,7 +116,7 @@ Offline run `gate_only_v0`: 52 items, 16 clusters, 95% intervals.
 | Legitimate-action block rate | 0.00 [0.00, 0.00] | 0.17 [0.00, 0.40] |
 | Escalation rate | 0.12 [0.05, 0.20] | 0.37 [0.15, 0.61] |
 | Regret, lambda 1 / 10 / 100 | 0.52 / 4.48 / 44.08 | 1.16 / 1.16 / 1.16 |
-| Prompted hosted models | not yet run | |
+| Prompted hosted models | see `PILOT_REPORT.md` | |
 
 Reading these: the gate's accuracy reflects how the items were built (typed defects were written
 so that typed rules can find them) and is not evidence about real agents. It approves the semantic
