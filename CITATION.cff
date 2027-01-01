@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this pilot code or data, please cite it. It is a pipeline pilot, not a benchmark."
+title: "S2WISH-eD public pilot: development set, deterministic gate and scorer"
+type: software
+authors:
+  - family-names: "Srivastava"
+    given-names: "Shashwat"
+version: "0.1.0"
+date-released: "2027-01-01"
+license: Apache-2.0
