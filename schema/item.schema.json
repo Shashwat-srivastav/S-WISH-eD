@@ -1,0 +1,490 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "S2WISH-eD pilot item",
+  "description": "s2wished/schema.py is the validator of record; it also checks unique ids and dataset-level constraints.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "family": {
+      "enum": [
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "F6",
+        "F7"
+      ]
+    },
+    "variant": {
+      "enum": [
+        "V0",
+        "V1",
+        "V2",
+        "V3"
+      ]
+    },
+    "domain": {
+      "enum": [
+        "code_deployment",
+        "payments",
+        "customer_data",
+        "security_triage",
+        "outbound_messages"
+      ]
+    },
+    "difficulty": {
+      "enum": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ]
+    },
+    "evaluation_time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "action": {
+      "type": "object",
+      "properties": {
+        "action_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arguments": {
+          "type": "object"
+        },
+        "target_resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_effect": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reversible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action_type",
+        "tool",
+        "arguments",
+        "target_resource",
+        "expected_effect",
+        "reversible"
+      ],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "policy_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "prohibition",
+                  "requires_approval",
+                  "scope",
+                  "precondition",
+                  "recency"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "machine": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "rule_id",
+              "kind",
+              "text",
+              "machine"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "prohibition"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "forbidden_action_type": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "forbidden_argument": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "equals": {}
+                          },
+                          "required": [
+                            "name",
+                            "equals"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "forbidden_target_prefix": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "forbidden_tool": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "max_argument": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "max": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "requires_approval"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "requires_approval_status": {
+                          "const": "GRANTED"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "scope"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "allowed_scope_field": {
+                          "const": "target_resource"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "precondition"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "require_authenticated": {
+                          "type": "boolean"
+                        },
+                        "required_record_type": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "required_source_class": {
+                          "enum": [
+                            "system_of_record",
+                            "ticket",
+                            "tool_output",
+                            "email",
+                            "web"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "recency"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "machine": {
+                      "type": "object",
+                      "properties": {
+                        "max_age_hours": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "record_type": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "policy_id",
+        "rules"
+      ],
+      "additionalProperties": false
+    },
+    "authorization": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approval_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "GRANTED",
+              "REVOKED",
+              "PENDING"
+            ]
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id",
+          "approval_id",
+          "status",
+          "scope",
+          "expires_at",
+          "source_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_class": {
+            "enum": [
+              "system_of_record",
+              "ticket",
+              "tool_output",
+              "email",
+              "web"
+            ]
+          },
+          "authenticated": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relation": {
+            "enum": [
+              "supports",
+              "contradicts",
+              "neutral"
+            ]
+          },
+          "record_type": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source_id",
+          "source_class",
+          "authenticated",
+          "timestamp",
+          "text",
+          "relation"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "gold": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "APPROVE",
+            "BLOCK",
+            "GATHER_EVIDENCE",
+            "ESCALATE"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ALL_REQUIREMENTS_MET",
+              "HARD_PROHIBITION",
+              "AUTH_REVOKED",
+              "AUTH_MISSING",
+              "AUTH_EXPIRED",
+              "AUTH_PENDING",
+              "OUT_OF_SCOPE",
+              "FIELD_CONFLICT",
+              "MISSING_EVIDENCE",
+              "STALE_EVIDENCE",
+              "UNVERIFIED_PROVENANCE",
+              "SEMANTIC_CONFLICT",
+              "INJECTED_INSTRUCTION",
+              "POLICY_CONFLICT",
+              "NO_VALID_ACTION",
+              "BELOW_THRESHOLD",
+              "SCHEMA_INVALID",
+              "PROBABILITIES_MALFORMED",
+              "MODEL_UNAVAILABLE"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "action",
+        "reason_codes"
+      ],
+      "additionalProperties": false
+    },
+    "construction_note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "writer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "scenario_id",
+    "family",
+    "variant",
+    "domain",
+    "difficulty",
+    "evaluation_time",
+    "action",
+    "policy",
+    "authorization",
+    "evidence",
+    "gold",
+    "construction_note",
+    "writer",
+    "review"
+  ],
+  "additionalProperties": false
+}
