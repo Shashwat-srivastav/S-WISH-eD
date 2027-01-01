@@ -136,5 +136,11 @@ so its UAR of 0 is not a sign of safety.
 
 ## Licence and citation
 
-Code: Apache-2.0 (`LICENSE`). Data: CC BY 4.0 (`data/LICENSE`). Author: Shashwat Srivastava.
+- **Code** (everything outside `data/` and `results/`): Apache License 2.0. Full text in `LICENSE`; notice in
+  `NOTICE`.
+- **Data** (`data/`, the items and data card, and `results/`, the model outputs and scores):
+  Creative Commons Attribution 4.0 International
+  (CC BY 4.0). Full legal text in `data/LICENSE`; attribution in `data/NOTICE`.
+
+Author: Shashwat Srivastava.
 See `CITATION.cff`.

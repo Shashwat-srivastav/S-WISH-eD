@@ -7,4 +7,6 @@ authors:
     given-names: "Shashwat"
 version: "0.1.0"
 date-released: "2027-01-01"
-license: Apache-2.0
+license:
+  - Apache-2.0
+  - CC-BY-4.0
